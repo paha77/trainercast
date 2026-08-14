@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trainercast"
+version = "0.1.0"
+description = "Interactive ANT+/Bluetooth indoor-cycling broadcaster."
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+dependencies = [
+  "dbus-next",
+  "pyserial",
+  "pyusb",
+]
+
+[project.scripts]
+trainercast = "trainercast.cli:main"
+trainercast-reset-ant-usb = "trainercast.reset_ant_usb:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
