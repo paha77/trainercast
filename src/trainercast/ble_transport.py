@@ -189,8 +189,16 @@ def utf8_value(text):
 
 def fitness_machine_feature_value():
   machine_features = (1 << 1) | (1 << 7) | (1 << 10) | (1 << 14)
-  target_setting_features = (1 << 2) | (1 << 3)
+  target_setting_features = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 12)
   return uint32_bytes(machine_features) + uint32_bytes(target_setting_features)
+
+
+def resistance_from_grade(grade):
+  return clamp(
+    round(grade * GRADE_RESISTANCE_FACTOR),
+    MIN_RESISTANCE_LEVEL,
+    MAX_RESISTANCE_LEVEL,
+  )
 
 
 def supported_resistance_level_range_value():
@@ -207,7 +215,7 @@ def decode_control_point_value(opcode, request):
     return "%.2f km/h" % speed
   if opcode == FTMS_SET_TARGET_INCLINATION and len(request) >= 3:
     inclination = int.from_bytes(request[1:3], byteorder="little", signed=True) / 10.0
-    return "%.1f%%" % inclination
+    return "resistance %d%%" % resistance_from_grade(inclination)
   if opcode == FTMS_SET_TARGET_RESISTANCE_LEVEL and len(request) >= 3:
     resistance = int.from_bytes(request[1:3], byteorder="little", signed=True) / 10.0
     return "%.1f%%" % resistance
@@ -230,9 +238,9 @@ def decode_control_point_value(opcode, request):
     grade = int.from_bytes(request[3:5], byteorder="little", signed=True) / 100.0
     rolling_resistance = request[5] / 10000.0
     wind_resistance = request[6] / 100.0
-    return "wind %.3f m/s, grade %.2f%%, crr %.4f, cw %.2f" % (
+    return "wind %.3f m/s, resistance %d%%, crr %.4f, cw %.2f" % (
       wind_speed,
-      grade,
+      resistance_from_grade(grade),
       rolling_resistance,
       wind_resistance,
     )
@@ -448,11 +456,7 @@ class BlueZServer:
       else:
         inclination = int.from_bytes(request[1:3], byteorder="little", signed=True) / 10.0
         self.current_state.actual_grade = inclination
-        self.current_state.resistance = clamp(
-          round(inclination * GRADE_RESISTANCE_FACTOR),
-          MIN_RESISTANCE_LEVEL,
-          MAX_RESISTANCE_LEVEL,
-        )
+        self.current_state.resistance = resistance_from_grade(inclination)
     elif opcode == FTMS_SET_INDOOR_BIKE_SIMULATION_PARAMETERS:
       if not self.control_acquired:
         result = FTMS_CONTROL_NOT_PERMITTED
@@ -461,11 +465,7 @@ class BlueZServer:
       else:
         grade = indoor_bike_simulation_grade(request)
         self.current_state.actual_grade = grade
-        self.current_state.resistance = clamp(
-          round(grade * GRADE_RESISTANCE_FACTOR),
-          MIN_RESISTANCE_LEVEL,
-          MAX_RESISTANCE_LEVEL,
-        )
+        self.current_state.resistance = resistance_from_grade(grade)
     elif opcode in (FTMS_START_OR_RESUME, FTMS_STOP_OR_PAUSE):
       if not self.control_acquired:
         result = FTMS_CONTROL_NOT_PERMITTED

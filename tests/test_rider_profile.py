@@ -69,8 +69,43 @@ class RiderProfileTests(unittest.TestCase):
     self.assertIn("actual 0 %", output)
     self.assertNotIn("target 0 %", output)
 
+  def test_dashboard_samples_resistance_profile(self):
+    state = BroadcastState()
+    state.resistance = 3
+    dashboard = TerminalDashboard(METRICS, CONTROLS, enabled=True)
+
+    dashboard.sample_resistance(state, now=1000.0)
+    dashboard.sample_resistance(state, now=1001.0)
+
+    state.resistance = 8
+    dashboard.sample_resistance(state, now=1002.0)
+
+    self.assertEqual(dashboard.resistance_samples, [3, 3, 8])
+
+  def test_dashboard_renders_resistance_graph_when_rows_are_available(self):
+    state = BroadcastState()
+    state.resistance = 8
+    dashboard = TerminalDashboard(METRICS, CONTROLS, enabled=True)
+    dashboard.resistance_samples = [0, 4, 2, 8]
+
+    lines = dashboard.build_lines(state, 7, 100, rows=32)
+    output = "\n".join(lines)
+
+    self.assertIn("Resistance profile:", output)
+    self.assertIn("current   8%", output)
+    self.assertNotIn("Elevation profile:", output)
+
 
 class BluetoothGradeTests(unittest.TestCase):
+  def test_ftms_features_advertise_supported_grade_controls(self):
+    value = ble.fitness_machine_feature_value()
+    target_setting_features = int.from_bytes(value[4:8], byteorder="little", signed=False)
+
+    self.assertTrue(target_setting_features & (1 << 1))
+    self.assertTrue(target_setting_features & (1 << 2))
+    self.assertTrue(target_setting_features & (1 << 3))
+    self.assertTrue(target_setting_features & (1 << 12))
+
   def test_simulation_parameters_store_actual_grade(self):
     server = ble.BlueZServer("TrainerCast", "/org/bluez/hci0")
     state = BroadcastState()
@@ -97,6 +132,48 @@ class BluetoothGradeTests(unittest.TestCase):
     )
     self.assertAlmostEqual(state.actual_grade, 6.25)
     self.assertEqual(state.resistance, 6)
+
+  def test_simulation_parameters_keep_raw_grade_and_resistance_consistent(self):
+    server = ble.BlueZServer("TrainerCast", "/org/bluez/hci0")
+    state = BroadcastState()
+    server.current_state = state
+    server.control_acquired = True
+
+    server.handle_control_point_write(bytes([
+      ble.FTMS_SET_INDOOR_BIKE_SIMULATION_PARAMETERS,
+      0x00,
+      0x00,
+      0x5e,
+      0x01,
+      0x28,
+      0x50,
+    ]))
+
+    self.assertAlmostEqual(state.actual_grade, 3.5)
+    self.assertEqual(state.resistance, 4)
+    self.assertIn("resistance 4%", state.app_command_value)
+    self.assertNotIn("grade", state.app_command_value)
+
+  def test_simulation_parameters_keep_raw_descent_resistance_consistent(self):
+    server = ble.BlueZServer("TrainerCast", "/org/bluez/hci0")
+    state = BroadcastState()
+    server.current_state = state
+    server.control_acquired = True
+
+    server.handle_control_point_write(bytes([
+      ble.FTMS_SET_INDOOR_BIKE_SIMULATION_PARAMETERS,
+      0x00,
+      0x00,
+      0x88,
+      0xff,
+      0x28,
+      0x50,
+    ]))
+
+    self.assertAlmostEqual(state.actual_grade, -1.2)
+    self.assertEqual(state.resistance, 0)
+    self.assertIn("resistance 0%", state.app_command_value)
+    self.assertNotIn("grade", state.app_command_value)
 
 
 if __name__ == "__main__":

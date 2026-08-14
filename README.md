@@ -77,7 +77,7 @@ TRAINERCAST_BLUETOOTH_NAME="TrainerCast Bike" python3 -m trainercast --transport
 
 ## Controls
 
-TrainerCast runs at about 4 Hz and shows a terminal dashboard with both broadcasted actual values and current target values for rider-controlled metrics. Resistance is displayed as the current value because controllable training apps such as Zwift set it directly.
+TrainerCast runs at about 4 Hz and shows a terminal dashboard with both broadcasted actual values and current target values for rider-controlled metrics. Resistance is displayed as the current value because controllable training apps such as Zwift set it directly. When the terminal has enough spare rows, resistance values are sampled into a profile graph below the metrics.
 
 | Key | Action |
 | --- | --- |

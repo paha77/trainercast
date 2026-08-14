@@ -103,6 +103,7 @@ Current Bluetooth behavior:
 - Exposes FTMS Fitness Machine Feature (`0x2acc`), Supported Resistance Level Range (`0x2ad6`), Fitness Machine Control Point (`0x2ad9`), and Fitness Machine Status (`0x2ada`).
 - Accepts Fitness Machine Control Point writes for request control, reset, set target resistance level, set target power, set target inclination, indoor-bike simulation parameters, start/resume, and stop/pause.
 - Stores Bluetooth target inclination and indoor-bike simulation grade as `actual_grade`, which the default rider profile uses to raise load on climbs and reduce load on descents.
+- Samples incoming resistance values into the terminal dashboard's resistance profile graph when the terminal has enough spare rows.
 - The terminal dashboard displays the last Fitness Machine Control Point command received from a Bluetooth training app, including command name, decoded requested value, result, raw bytes, control ownership, and age.
 - Bluetooth mode exposes Device Information metadata and throttles duplicate unchanged telemetry notifications while still notifying immediately on value changes.
 - Resistance defaults to a 0-100 range in 1-step increments and can be configured with `TRAINERCAST_BLUETOOTH_MIN_RESISTANCE`, `TRAINERCAST_BLUETOOTH_MAX_RESISTANCE`, and `TRAINERCAST_BLUETOOTH_RESISTANCE_INCREMENT`.

@@ -245,6 +245,8 @@ class TerminalDashboard:
     self.last_render = ""
     self.last_size = None
     self.started = time.time()
+    self.resistance_samples = [0]
+    self.last_resistance_sample_at = None
 
   def start(self):
     if self.enabled:
@@ -258,7 +260,7 @@ class TerminalDashboard:
     if not self.enabled:
       app_status = self.compact_app_status(state)
       print(
-        "\rMode %-9s | Power %4d/%4d W | Cadence %3d/%3d rpm | HR %3d/%3d bpm | Resistance %3d%% | Grade %+4.1f%% | App %s   " %
+        "\rMode %-9s | Power %4d/%4d W | Cadence %3d/%3d rpm | HR %3d/%3d bpm | Resistance %3d%% | App %s   " %
         (
           self.transport.upper(),
           state.power,
@@ -268,7 +270,6 @@ class TerminalDashboard:
           state.heart_rate,
           state.target_heart_rate,
           state.resistance,
-          state.actual_grade,
           app_status,
         ),
         end="",
@@ -277,7 +278,8 @@ class TerminalDashboard:
       return
 
     size = shutil.get_terminal_size((80, 24))
-    lines = self.build_lines(state, event_count, size.columns)
+    self.sample_resistance(state)
+    lines = self.build_lines(state, event_count, size.columns, size.lines)
     output = "\n".join(self.colorize_lines(lines))
     if not force and output == self.last_render and size == self.last_size:
       return
@@ -285,14 +287,14 @@ class TerminalDashboard:
     self.last_size = size
     print("\033[H" + output + "\033[J", end="", flush=True)
 
-  def build_lines(self, state, event_count, columns):
+  def build_lines(self, state, event_count, columns, rows=None):
     width = max(20, columns)
     uptime = int(time.time() - self.started)
     title = "TRAINERCAST"
     subtitle = "broadcasting %s" % self.broadcast_label
-    status = "4 Hz  event %03d  grade %+4.1f%%  uptime %02d:%02d" % (
+    status = "4 Hz  event %03d  resistance %3d%%  uptime %02d:%02d" % (
       event_count,
-      state.actual_grade,
+      state.resistance,
       uptime // 60,
       uptime % 60,
     )
@@ -312,11 +314,86 @@ class TerminalDashboard:
       lines.extend(self.narrow_metrics(state, width))
 
     lines.append(self.rule(width, "-"))
+    graph_height = self.resistance_graph_height(rows, len(lines), width, state)
+    if graph_height:
+      lines.extend(self.resistance_graph_lines(width, graph_height))
+      lines.append(self.rule(width, "-"))
     lines.extend(self.received_app_lines(state, width))
     lines.append(self.rule(width, "-"))
     lines.extend(self.controls_lines(width))
     lines.append(self.rule(width, "="))
     return [fit_text(line, width) for line in lines]
+
+  def sample_resistance(self, state, now=None):
+    now = time.time() if now is None else now
+    resistance = clamp(getattr(state, "resistance", 0), 0, 100)
+    if self.last_resistance_sample_at is None:
+      self.last_resistance_sample_at = now
+      self.resistance_samples[-1] = resistance
+      return
+
+    elapsed = max(0.0, now - self.last_resistance_sample_at)
+    if elapsed < 0.2:
+      self.resistance_samples[-1] = resistance
+      return
+
+    self.resistance_samples.append(resistance)
+    self.last_resistance_sample_at = now
+
+    max_samples = 600
+    if len(self.resistance_samples) > max_samples:
+      self.resistance_samples = self.resistance_samples[-max_samples:]
+
+  def resistance_graph_height(self, rows, used_lines, width, state):
+    if rows is None or width < 44:
+      return 0
+    reserved_lines = len(self.received_app_lines(state, width)) + len(self.controls_lines(width)) + 3
+    spare = rows - used_lines - reserved_lines
+    if spare < 5:
+      return 0
+    return min(8, spare - 1)
+
+  def resistance_graph_lines(self, width, height):
+    graph_width = max(12, width - 4)
+    samples = self.resample_series(self.resistance_samples, graph_width)
+    low = min(samples)
+    high = max(samples)
+    span = high - low
+    current = samples[-1]
+    average = sum(samples) / float(len(samples))
+
+    lines = [
+      "Resistance profile: current %3d%%  average %.1f%%  range %d-%d%%" %
+      (current, average, low, high),
+    ]
+    if span < 0.1:
+      baseline = height // 2
+      plot = [[" " for _ in range(graph_width)] for _ in range(height)]
+      for column in range(graph_width):
+        plot[baseline][column] = "-"
+    else:
+      plot = [[" " for _ in range(graph_width)] for _ in range(height)]
+      previous_row = None
+      for column, value in enumerate(samples):
+        row = height - 1 - int(round(((value - low) / span) * (height - 1)))
+        plot[row][column] = "#"
+        if previous_row is not None and abs(row - previous_row) > 1:
+          step = 1 if row > previous_row else -1
+          for fill_row in range(previous_row + step, row, step):
+            plot[fill_row][column] = "|"
+        previous_row = row
+
+    for row in plot:
+      lines.append("  " + "".join(row))
+    return lines
+
+  def resample_series(self, values, width):
+    if not values:
+      return [0.0] * width
+    if len(values) >= width:
+      return values[-width:]
+    padding = [values[0]] * (width - len(values))
+    return padding + values
 
   def wide_metrics(self, state, width):
     gap = "  "
@@ -458,6 +535,8 @@ class TerminalDashboard:
       return self.style(line, "bold", "bright_magenta")
     if line == "Received app command:":
       return self.style(line, "bold", "bright_cyan")
+    if line.startswith("Resistance profile:"):
+      return self.style(line, "bold", "bright_green")
     if line.startswith("  "):
       return self.colorize_control_line(line)
     return line
