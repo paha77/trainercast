@@ -81,7 +81,7 @@ TrainerCast runs at about 4 Hz and shows a terminal dashboard.
 
 | Key | Action |
 | --- | --- |
-| `q` / `a` | Increase/decrease power by 5 W |
+| `q` / `a` | Increase/decrease power by 1 W |
 | `w` / `s` | Increase/decrease cadence by 1 rpm |
 | `e` / `d` | Increase/decrease heart rate by 1 bpm |
 | `t` / `g` | Increase/decrease resistance by 1% |

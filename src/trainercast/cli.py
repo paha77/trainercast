@@ -171,7 +171,7 @@ METRICS = [
 ]
 
 CONTROLS = [
-  ControlSpec("q/a", "power +/- 5 W"),
+  ControlSpec("q/a", "power +/- 1 W"),
   ControlSpec("w/s", "cadence +/- 1 rpm"),
   ControlSpec("e/d", "heart rate +/- 1 bpm"),
   ControlSpec("t/g", "resistance +/- 1%"),
@@ -605,9 +605,9 @@ def build_hr_page(event_count, state, hr_state):
 def apply_key(state, key):
   global RUNNING
   if key == "q":
-    state.power = clamp(state.power + 5, 0, 4093)
+    state.power = clamp(state.power + 1, 0, 4093)
   elif key == "a":
-    state.power = clamp(state.power - 5, 0, 4093)
+    state.power = clamp(state.power - 1, 0, 4093)
   elif key == "w":
     state.cadence = clamp(state.cadence + 1, 0, 253)
   elif key == "s":
@@ -631,7 +631,7 @@ def apply_key(state, key):
 
 def print_controls():
   print("Keyboard controls:")
-  print("  q/a  power +/- 5 W")
+  print("  q/a  power +/- 1 W")
   print("  w/s  cadence +/- 1 rpm")
   print("  e/d  heart rate +/- 1 bpm")
   print("  t/g  resistance +/- 1%")
