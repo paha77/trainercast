@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass
 
 from . import ble_transport as ble
+from .rider_profile import DEFAULT_RIDER_PROFILE, create_default_profile
 
 try:
   from . import ant_transport as ant
@@ -79,6 +80,10 @@ class BroadcastState:
   cadence: int = 90
   heart_rate: int = 120
   resistance: int = 0
+  target_power: int = 150
+  target_cadence: int = 90
+  target_heart_rate: int = 120
+  actual_grade: float = 0.0
   app_command_name: str = ""
   app_command_value: str = ""
   app_command_result: str = ""
@@ -90,6 +95,7 @@ class BroadcastState:
 @dataclass(frozen=True)
 class MetricSpec:
   key: str
+  target_key: str | None
   label: str
   unit: str
   display_max: int
@@ -164,16 +170,16 @@ class BluetoothBroadcaster:
 
 
 METRICS = [
-  MetricSpec("power", "Power", "W", 500, "bright_yellow"),
-  MetricSpec("cadence", "Cadence", "rpm", 130, "bright_cyan"),
-  MetricSpec("heart_rate", "Heart rate", "bpm", 200, "bright_red"),
-  MetricSpec("resistance", "Resistance", "%", 100, "bright_magenta"),
+  MetricSpec("power", "target_power", "Power", "W", 500, "bright_yellow"),
+  MetricSpec("cadence", "target_cadence", "Cadence", "rpm", 130, "bright_cyan"),
+  MetricSpec("heart_rate", "target_heart_rate", "Heart rate", "bpm", 200, "bright_red"),
+  MetricSpec("resistance", None, "Resistance", "%", 100, "bright_magenta"),
 ]
 
 CONTROLS = [
-  ControlSpec("q/a", "power +/- 1 W"),
-  ControlSpec("w/s", "cadence +/- 1 rpm"),
-  ControlSpec("e/d", "heart rate +/- 1 bpm"),
+  ControlSpec("q/a", "power target +/- 1 W"),
+  ControlSpec("w/s", "cadence target +/- 1 rpm"),
+  ControlSpec("e/d", "heart rate bias +/- 1 bpm"),
   ControlSpec("t/g", "resistance +/- 1%"),
   ControlSpec("r", "reset values"),
   ControlSpec("x", "quit"),
@@ -252,13 +258,17 @@ class TerminalDashboard:
     if not self.enabled:
       app_status = self.compact_app_status(state)
       print(
-        "\rMode %-9s | Power %4d W | Cadence %3d rpm | HR %3d bpm | Resistance %3d%% | App %s   " %
+        "\rMode %-9s | Power %4d/%4d W | Cadence %3d/%3d rpm | HR %3d/%3d bpm | Resistance %3d%% | Grade %+4.1f%% | App %s   " %
         (
           self.transport.upper(),
           state.power,
+          state.target_power,
           state.cadence,
+          state.target_cadence,
           state.heart_rate,
+          state.target_heart_rate,
           state.resistance,
+          state.actual_grade,
           app_status,
         ),
         end="",
@@ -280,7 +290,12 @@ class TerminalDashboard:
     uptime = int(time.time() - self.started)
     title = "TRAINERCAST"
     subtitle = "broadcasting %s" % self.broadcast_label
-    status = "4 Hz  event %03d  uptime %02d:%02d" % (event_count, uptime // 60, uptime % 60)
+    status = "4 Hz  event %03d  grade %+4.1f%%  uptime %02d:%02d" % (
+      event_count,
+      state.actual_grade,
+      uptime // 60,
+      uptime % 60,
+    )
 
     lines = [
       self.rule(width, "="),
@@ -321,11 +336,11 @@ class TerminalDashboard:
   def metric_card(self, metric, state, width):
     value = getattr(state, metric.key)
     label_width = max(8, min(16, width // 3))
-    value_text = "%d %s" % (value, metric.unit)
+    value_text = "actual %d %s" % (value, metric.unit)
     bar_width = max(8, width - 6)
     meter = bar(value, metric.display_max, bar_width)
     metric_tag = "{%s}" % metric.color
-    return [
+    lines = [
       "+%s+" % ("-" * (width - 2)),
       "%s| %s %s |" % (
         metric_tag,
@@ -333,8 +348,26 @@ class TerminalDashboard:
         value_text.rjust(width - label_width - 5),
       ),
       "%s| [%s] |" % (metric_tag, meter.ljust(width - 6)),
-      "+%s+" % ("-" * (width - 2)),
     ]
+    if metric.target_key is not None:
+      target = getattr(state, metric.target_key)
+      target_text = "target %d %s" % (target, metric.unit)
+      target_meter = bar(target, metric.display_max, bar_width)
+      lines.extend([
+        "%s| %s %s |" % (
+          metric_tag,
+          fit_text("Target", label_width).ljust(label_width),
+          target_text.rjust(width - label_width - 5),
+        ),
+        "%s| [%s] |" % (metric_tag, target_meter.ljust(width - 6)),
+      ])
+    else:
+      lines.extend([
+        "%s| %s |" % (metric_tag, " " * (width - 4)),
+        "%s| %s |" % (metric_tag, " " * (width - 4)),
+      ])
+    lines.append("+%s+" % ("-" * (width - 2)))
+    return lines
 
   def controls_lines(self, width):
     lines = ["Controls:"]
@@ -605,17 +638,17 @@ def build_hr_page(event_count, state, hr_state):
 def apply_key(state, key):
   global RUNNING
   if key == "q":
-    state.power = clamp(state.power + 1, 0, 4093)
+    state.target_power = clamp(state.target_power + 1, 0, 4093)
   elif key == "a":
-    state.power = clamp(state.power - 1, 0, 4093)
+    state.target_power = clamp(state.target_power - 1, 0, 4093)
   elif key == "w":
-    state.cadence = clamp(state.cadence + 1, 0, 253)
+    state.target_cadence = clamp(state.target_cadence + 1, 0, 253)
   elif key == "s":
-    state.cadence = clamp(state.cadence - 1, 0, 253)
+    state.target_cadence = clamp(state.target_cadence - 1, 0, 253)
   elif key == "e":
-    state.heart_rate = clamp(state.heart_rate + 1, 0, 255)
+    state.target_heart_rate = clamp(state.target_heart_rate + 1, 0, 255)
   elif key == "d":
-    state.heart_rate = clamp(state.heart_rate - 1, 0, 255)
+    state.target_heart_rate = clamp(state.target_heart_rate - 1, 0, 255)
   elif key == "t":
     state.resistance = clamp(state.resistance + 1, 0, 100)
   elif key == "g":
@@ -625,15 +658,19 @@ def apply_key(state, key):
     state.cadence = 90
     state.heart_rate = 120
     state.resistance = 0
+    state.target_power = 150
+    state.target_cadence = 90
+    state.target_heart_rate = 120
+    state.actual_grade = 0.0
   elif key in ("x", "\x03"):
     RUNNING = False
 
 
 def print_controls():
   print("Keyboard controls:")
-  print("  q/a  power +/- 1 W")
-  print("  w/s  cadence +/- 1 rpm")
-  print("  e/d  heart rate +/- 1 bpm")
+  print("  q/a  power target +/- 1 W")
+  print("  w/s  cadence target +/- 1 rpm")
+  print("  e/d  heart rate bias +/- 1 bpm")
   print("  t/g  resistance +/- 1%")
   print("  r    reset to 150 W, 90 rpm, 120 bpm, 0% resistance")
   print("  x    quit")
@@ -642,6 +679,7 @@ def print_controls():
 
 def run_broadcaster(broadcaster):
   state = BroadcastState()
+  profile = create_default_profile()
   event_count = 0
   accumulated_power = 0
   started_at = time.time()
@@ -677,6 +715,7 @@ def run_broadcaster(broadcaster):
           display_dirty = True
           key = key_poller.poll()
 
+        profile.update(state)
         accumulated_power = (accumulated_power + clamp(state.power, 0, 4093)) % 65536
         now = time.time()
 
@@ -746,6 +785,7 @@ def main(argv=None):
     HR_MODEL_NUMBER & 0xff,
     HR_SERIAL_NUMBER & 0xffff,
   ))
+  print("Rider profile: %s" % DEFAULT_RIDER_PROFILE.name)
 
   try:
     run_broadcaster(broadcaster)

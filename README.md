@@ -1,6 +1,6 @@
 # TrainerCast
 
-TrainerCast is a small interactive indoor-cycling broadcaster. It sends simulated power, cadence, heart-rate, and resistance values to training apps such as Zwift or TrainerRoad while you control the values from the keyboard.
+TrainerCast is a small interactive indoor-cycling broadcaster. It sends simulated power, cadence, heart-rate, and resistance values to training apps such as Zwift or TrainerRoad while you control rider targets from the keyboard.
 
 It supports two transports:
 
@@ -77,18 +77,25 @@ TRAINERCAST_BLUETOOTH_NAME="TrainerCast Bike" python3 -m trainercast --transport
 
 ## Controls
 
-TrainerCast runs at about 4 Hz and shows a terminal dashboard.
+TrainerCast runs at about 4 Hz and shows a terminal dashboard with both broadcasted actual values and current target values for rider-controlled metrics. Resistance is displayed as the current value because controllable training apps such as Zwift set it directly.
 
 | Key | Action |
 | --- | --- |
-| `q` / `a` | Increase/decrease power by 1 W |
-| `w` / `s` | Increase/decrease cadence by 1 rpm |
-| `e` / `d` | Increase/decrease heart rate by 1 bpm |
+| `q` / `a` | Increase/decrease power target by 1 W |
+| `w` / `s` | Increase/decrease cadence target by 1 rpm |
+| `e` / `d` | Increase/decrease heart-rate bias by 1 bpm |
 | `t` / `g` | Increase/decrease resistance by 1% |
 | `r` | Reset to 150 W, 90 rpm, 120 bpm, 0% resistance |
 | `x` | Quit |
 
-In Bluetooth mode, the dashboard also shows the last FTMS command received from the connected app.
+Broadcasted values are shaped by the default rider profile in `src/trainercast/rider_profile.py`. The profile models an average indoor rider with realistic response lag and small natural variation:
+
+- Power follows the target over a few seconds instead of stepping perfectly, with small breathing, pedal-stroke, and random variation.
+- Cadence follows the target with a similar lag and settles lower on climbs.
+- Heart rate follows power and grade slowly, using a default 220 W FTP, 60 bpm resting HR, 172 bpm threshold HR, and 188 bpm max HR.
+- Bluetooth FTMS target inclination and indoor-bike simulation grade are stored as the actual grade. Climbs raise physiological load and reduce cadence; descents reduce load and can look like coasting.
+
+The default profile is intentionally isolated behind `RiderProfileConfig` and `RiderProfile` so later profiles can be generated from virtual or outdoor training files and swapped into the simulator without changing ANT+ or Bluetooth packet code. In Bluetooth mode, the dashboard also shows the last FTMS command received from the connected app.
 
 ## ANT+ Identity
 

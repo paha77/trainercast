@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-This is TrainerCast, a simplified ANT+/Bluetooth indoor-cycling broadcaster. It broadcasts ANT+ FE-C power/cadence data and ANT+ heart-rate data through an ANT+ dongle, or Bluetooth FTMS plus Bluetooth heart-rate data through BlueZ. Power, cadence, heart rate, and resistance are set interactively from the keyboard.
+This is TrainerCast, a simplified ANT+/Bluetooth indoor-cycling broadcaster. It broadcasts ANT+ FE-C power/cadence data and ANT+ heart-rate data through an ANT+ dongle, or Bluetooth FTMS plus Bluetooth heart-rate data through BlueZ. Power, cadence, and heart-rate targets are set interactively from the keyboard, then shaped into human-like broadcast values by the rider profile. Resistance is a direct simulator/app value, not a rider target, because apps such as Zwift set it through FTMS control.
 
 The repository has been cleaned down to the supported simulator. Do not reintroduce deleted vendor-specific tools, Windows packaged binaries, packet captures, images, or archived scripts.
 
@@ -19,6 +19,7 @@ Important details:
 ## Main Files
 
 - `src/trainercast/cli.py`: Main interactive terminal broadcaster. It starts the app only through `main()`, `python -m trainercast`, or the console script.
+- `src/trainercast/rider_profile.py`: Replaceable rider physiology/behavior profile. The default profile models average indoor-rider lag, small variation, and grade response.
 - `src/trainercast/ant_transport.py`: ANT+ dongle packet helpers, checksum calculation, channel configuration, reset, and dongle discovery.
 - `src/trainercast/ble_transport.py`: Bluetooth Low Energy FTMS/heart-rate broadcaster implemented as a BlueZ GATT peripheral using `dbus-next`.
 - `src/trainercast/reset_ant_usb.py`: ANT+ USB stick reset helper used by Docker startup/exit options.
@@ -101,6 +102,7 @@ Current Bluetooth behavior:
 - Notifies Bluetooth Heart Rate Measurement (`0x2a37`).
 - Exposes FTMS Fitness Machine Feature (`0x2acc`), Supported Resistance Level Range (`0x2ad6`), Fitness Machine Control Point (`0x2ad9`), and Fitness Machine Status (`0x2ada`).
 - Accepts Fitness Machine Control Point writes for request control, reset, set target resistance level, set target power, set target inclination, indoor-bike simulation parameters, start/resume, and stop/pause.
+- Stores Bluetooth target inclination and indoor-bike simulation grade as `actual_grade`, which the default rider profile uses to raise load on climbs and reduce load on descents.
 - The terminal dashboard displays the last Fitness Machine Control Point command received from a Bluetooth training app, including command name, decoded requested value, result, raw bytes, control ownership, and age.
 - Bluetooth mode exposes Device Information metadata and throttles duplicate unchanged telemetry notifications while still notifying immediately on value changes.
 - Resistance defaults to a 0-100 range in 1-step increments and can be configured with `TRAINERCAST_BLUETOOTH_MIN_RESISTANCE`, `TRAINERCAST_BLUETOOTH_MAX_RESISTANCE`, and `TRAINERCAST_BLUETOOTH_RESISTANCE_INCREMENT`.

@@ -415,6 +415,10 @@ class BlueZServer:
         self.current_state.cadence = 90
         self.current_state.heart_rate = 120
         self.current_state.resistance = 0
+        self.current_state.target_power = 150
+        self.current_state.target_cadence = 90
+        self.current_state.target_heart_rate = 120
+        self.current_state.actual_grade = 0.0
     elif opcode == FTMS_SET_TARGET_RESISTANCE_LEVEL:
       if not self.control_acquired:
         result = FTMS_CONTROL_NOT_PERMITTED
@@ -435,7 +439,7 @@ class BlueZServer:
         result = FTMS_INVALID_PARAMETER
       else:
         power = int.from_bytes(request[1:3], byteorder="little", signed=True)
-        self.current_state.power = clamp(power, 0, 4093)
+        self.current_state.target_power = clamp(power, 0, 4093)
     elif opcode == FTMS_SET_TARGET_INCLINATION:
       if not self.control_acquired:
         result = FTMS_CONTROL_NOT_PERMITTED
@@ -443,6 +447,7 @@ class BlueZServer:
         result = FTMS_INVALID_PARAMETER
       else:
         inclination = int.from_bytes(request[1:3], byteorder="little", signed=True) / 10.0
+        self.current_state.actual_grade = inclination
         self.current_state.resistance = clamp(
           round(inclination * GRADE_RESISTANCE_FACTOR),
           MIN_RESISTANCE_LEVEL,
@@ -455,6 +460,7 @@ class BlueZServer:
         result = FTMS_INVALID_PARAMETER
       else:
         grade = indoor_bike_simulation_grade(request)
+        self.current_state.actual_grade = grade
         self.current_state.resistance = clamp(
           round(grade * GRADE_RESISTANCE_FACTOR),
           MIN_RESISTANCE_LEVEL,
@@ -612,6 +618,10 @@ class EmptyState:
   cadence = 90
   heart_rate = 120
   resistance = 0
+  target_power = 150
+  target_cadence = 90
+  target_heart_rate = 120
+  actual_grade = 0.0
   app_command_name = ""
   app_command_value = ""
   app_command_result = ""
