@@ -36,6 +36,34 @@ class RiderProfileTests(unittest.TestCase):
     self.assertLess(descent.power, flat.power)
     self.assertLess(descent.heart_rate, flat.heart_rate)
 
+  def test_default_profile_generates_irregular_real_world_power_variation(self):
+    state = BroadcastState()
+    profile = RiderProfile(seed=7)
+    samples = []
+
+    for index in range(800):
+      profile.update(state, now=1000.0 + index * 0.25)
+      if index > 40 and index % 4 == 0:
+        samples.append((state.power, state.cadence, state.heart_rate))
+
+    power_deltas = [
+      abs(next_sample[0] - sample[0])
+      for sample, next_sample in zip(samples, samples[1:])
+    ]
+    cadence_deltas = [
+      abs(next_sample[1] - sample[1])
+      for sample, next_sample in zip(samples, samples[1:])
+    ]
+    heart_rate_deltas = [
+      abs(next_sample[2] - sample[2])
+      for sample, next_sample in zip(samples, samples[1:])
+    ]
+
+    self.assertGreater(sum(power_deltas) / len(power_deltas), 10)
+    self.assertGreater(sorted(power_deltas)[int(len(power_deltas) * 0.95)], 25)
+    self.assertLess(sum(cadence_deltas) / len(cadence_deltas), 2)
+    self.assertLess(sum(heart_rate_deltas) / len(heart_rate_deltas), 2)
+
   def test_keyboard_controls_adjust_targets(self):
     state = BroadcastState()
     apply_key(state, "q")

@@ -88,11 +88,11 @@ TrainerCast runs at about 4 Hz and shows a terminal dashboard with both broadcas
 | `r` | Reset to 150 W, 90 rpm, 120 bpm, 0% resistance |
 | `x` | Quit |
 
-Broadcasted values are shaped by the default rider profile in `src/trainercast/rider_profile.py`. The profile models an average indoor rider with realistic response lag and small natural variation:
+Broadcasted values are shaped by the default rider profile in `src/trainercast/rider_profile.py`. The profile models an average indoor rider with realistic response lag and irregular natural variation tuned from a real Zwift FIT activity:
 
-- Power follows the target over a few seconds instead of stepping perfectly, with small breathing, pedal-stroke, and random variation.
-- Cadence follows the target with a similar lag and settles lower on climbs.
-- Heart rate follows power and grade slowly, using a default 220 W FTP, 60 bpm resting HR, 172 bpm threshold HR, and 188 bpm max HR.
+- Power follows the target over a few seconds instead of stepping perfectly, with correlated drift, pedal-level scatter, and short stochastic surges.
+- Cadence follows the target with a similar lag, settles lower on climbs, and moves in small irregular steps.
+- Heart rate follows power and grade slowly, using a default 220 W FTP, 60 bpm resting HR, 172 bpm threshold HR, and 188 bpm max HR, with low-amplitude sensor-like drift.
 - Bluetooth FTMS target inclination and indoor-bike simulation grade are stored as the actual grade. Climbs raise physiological load and reduce cadence; descents reduce load and can look like coasting.
 
 The default profile is intentionally isolated behind `RiderProfileConfig` and `RiderProfile` so later profiles can be generated from virtual or outdoor training files and swapped into the simulator without changing ANT+ or Bluetooth packet code. In Bluetooth mode, the dashboard also shows the last FTMS command received from the connected app.

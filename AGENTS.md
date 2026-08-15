@@ -19,7 +19,7 @@ Important details:
 ## Main Files
 
 - `src/trainercast/cli.py`: Main interactive terminal broadcaster. It starts the app only through `main()`, `python -m trainercast`, or the console script.
-- `src/trainercast/rider_profile.py`: Replaceable rider physiology/behavior profile. The default profile models average indoor-rider lag, small variation, and grade response.
+- `src/trainercast/rider_profile.py`: Replaceable rider physiology/behavior profile. The default profile models average indoor-rider lag, irregular stochastic variation tuned from a real Zwift FIT activity, and grade response.
 - `src/trainercast/ant_transport.py`: ANT+ dongle packet helpers, checksum calculation, channel configuration, reset, and dongle discovery.
 - `src/trainercast/ble_transport.py`: Bluetooth Low Energy FTMS/heart-rate broadcaster implemented as a BlueZ GATT peripheral using `dbus-next`.
 - `src/trainercast/reset_ant_usb.py`: ANT+ USB stick reset helper used by Docker startup/exit options.
