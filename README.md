@@ -34,7 +34,7 @@ Bluetooth mode needs:
 - A Bluetooth adapter that supports BLE peripheral advertising.
 - Python package: `dbus-next`.
 
-Docker mode needs Docker Compose and Linux host access to the ANT+ dongle device.
+Docker mode needs Docker Compose and Linux host access to `/dev`. The Compose service mounts `/dev`, so Bluetooth mode can start when no ANT+ dongle is connected; ANT+ mode still needs a dongle attached.
 
 ## Setup
 
